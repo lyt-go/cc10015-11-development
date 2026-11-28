@@ -77,5 +77,34 @@ npm run dev
 - 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
 
+## 站位靠近服务（`station_approach`）
+
+船长回查航迹点时，按「站位 × 航次 × 作业时段」检索候选靠近片段，供站位
+布设复核凭以确认到站。专有路由前缀 `/api/station-approach`，领域逻辑在
+`backend/app/services/station_approach.py`。
+
+| 接口 | 说明 |
+| --- | --- |
+| `GET /operations/{operation_id}/segments` | 从一次站位作业查候选靠近片段，返回片段、凭据标记和排除计数 |
+| `POST /reviews` | 复核请求登记到待复核清单 |
+| `POST /reviews/{id}/verify` | 凭靠近记录核验到站，结果回写清单；无有效片段回写「未找到有效航段」 |
+| `GET /reviews` | 待复核清单（可按作业过滤） |
+| `POST /corrections` | 船长补报同作业时段的校正点批次，回显凭据是否切换 |
+| `GET /receipts/{id}/replay` | 按回执回放确认当时冻结的样点清单及原航迹当前状态 |
+
+判定规则：
+
+- 两班经过同一坐标按航次和作业时段区分；前一航次的点（如种子数据中的
+  `T100`）一律排除，交接站位取不到前航次的点。
+- 废弃航迹点不参与靠近判定；确认前尚未验证的点仍会出现在片段里，但
+  `eligible_as_evidence=false`，不能计入已到站。
+- 校正点单独成批：未验证前原片段继续作为凭据；批次验证后下一次查询优先
+  使用校正片段（`current_credential_segment_id` 随之切换）。
+- 到站回执深拷贝确认当时的样点清单，之后的校正/废弃不覆盖其原始时间；
+  一份回执只能关联一组「经验证且属于该次作业」的证据，成功确认不可重复。
+- 种子数据内置 S12 白班（`OPS-S12-DAY`）/夜班（`OPS-S12-NIGHT`）场景：
+  夜班首段 `T120` 可废弃、第二段 `T123/T124` 后补传校正批次，配套测试见
+  `backend/tests/test_station_approach.py`。
+
 领域：应用开发
 子方向：服务端开发

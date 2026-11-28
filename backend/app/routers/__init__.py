@@ -1,6 +1,9 @@
-"""业务路由汇总：所有模块共用一套资源路由，由领域服务完成分派。"""
+# -*- coding: utf-8 -*-
+"""业务路由汇总：专用领域路由先注册，通用资源路由兜底动态模块路径。"""
 from __future__ import annotations
 
-from app.routers import resource
+from app.routers import resource, station_approach
 
-ROUTERS = [resource]
+# station_approach 含 /api/station-approach 固定前缀，必须排在通用
+# /api/{module} 动态路由之前，否则固定路径会被抢先匹配。
+ROUTERS = [station_approach, resource]
